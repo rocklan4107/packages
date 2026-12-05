@@ -4,12 +4,14 @@
 
 import 'dart:async';
 
+import 'package:flutter/foundation.dart' show ValueListenable;
 import 'package:flutter/widgets.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
 import 'messages.g.dart' hide videoEvents;
 import 'messages.g.dart' as pigeon show videoEvents;
 import 'platform_view_player.dart';
+import 'texture_player.dart';
 
 /// The non-test implementation of `_apiProvider`.
 VideoPlayerInstanceApi _productionApiProvider(int playerId) {
@@ -198,10 +200,13 @@ class AndroidVideoPlayer extends VideoPlayerPlatform {
   @override
   Widget buildViewWithOptions(VideoViewOptions options) {
     final int playerId = options.playerId;
-    final VideoPlayerViewState viewState = _playerWith(id: playerId).viewState;
+    final _PlayerInstance player = _playerWith(id: playerId);
 
-    return switch (viewState) {
-      VideoPlayerTextureViewState(:final int textureId) => Texture(textureId: textureId),
+    return switch (player.viewState) {
+      VideoPlayerTextureViewState(:final int textureId) => TexturePlayer(
+        textureId: textureId,
+        crop: player.textureCrop,
+      ),
       VideoPlayerPlatformViewState() => PlatformViewPlayer(playerId: playerId),
     };
   }
@@ -342,6 +347,16 @@ class _PlayerInstance {
   String? _expectedVideoTrackId;
 
   final VideoPlayerViewState viewState;
+
+  // The visible region of the texture, as last reported by the native side.
+  //
+  // Not disposed with the player, since views built from it may outlive the
+  // player briefly; it holds no resources.
+  final ValueNotifier<TextureCrop?> _textureCrop = ValueNotifier<TextureCrop?>(null);
+
+  /// The visible region of the player's texture, if the native side reported
+  /// one.
+  ValueListenable<TextureCrop?> get textureCrop => _textureCrop;
 
   Future<void> setLooping(bool looping) {
     return _api.setLooping(looping);
@@ -593,6 +608,17 @@ class _PlayerInstance {
             event.selectedTrackId == _expectedVideoTrackId) {
           _videoTrackSelectionCompleter!.complete();
         }
+      case TextureCropChangedEvent _:
+        // This only affects how the texture is drawn, so it is not forwarded
+        // as a VideoEvent.
+        _textureCrop.value = TextureCrop(
+          bufferWidth: event.bufferWidth,
+          bufferHeight: event.bufferHeight,
+          left: event.cropLeft,
+          top: event.cropTop,
+          width: event.cropWidth,
+          height: event.cropHeight,
+        );
     }
   }
 

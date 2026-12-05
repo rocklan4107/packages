@@ -474,6 +474,87 @@ data class VideoTrackChangedEvent(
 }
 
 /**
+ * Sent when the part of the texture's buffer that holds the visible picture changes.
+ *
+ * Only sent for texture-backed players whose surface producer does not apply the decoder's crop
+ * rectangle itself (the `ImageReader` backend). Video decoders commonly pad their output buffers to
+ * a hardware alignment (for example 854x480 decoded into an 864x480 buffer), and the texture then
+ * contains the whole padded buffer. The crop rectangle describes the visible region within it, in
+ * buffer pixels.
+ *
+ * Generated class from Pigeon that represents data sent in messages.
+ */
+data class TextureCropChangedEvent(
+    /** The width of the decoder's output buffer, in pixels. */
+    val bufferWidth: Long,
+    /** The height of the decoder's output buffer, in pixels. */
+    val bufferHeight: Long,
+    /** The left edge of the visible region, in buffer pixels. */
+    val cropLeft: Long,
+    /** The top edge of the visible region, in buffer pixels. */
+    val cropTop: Long,
+    /** The width of the visible region, in pixels. */
+    val cropWidth: Long,
+    /** The height of the visible region, in pixels. */
+    val cropHeight: Long
+) : PlatformVideoEvent() {
+  companion object {
+    fun fromList(pigeonVar_list: List<Any?>): TextureCropChangedEvent {
+      val bufferWidth = pigeonVar_list[0] as Long
+      val bufferHeight = pigeonVar_list[1] as Long
+      val cropLeft = pigeonVar_list[2] as Long
+      val cropTop = pigeonVar_list[3] as Long
+      val cropWidth = pigeonVar_list[4] as Long
+      val cropHeight = pigeonVar_list[5] as Long
+      return TextureCropChangedEvent(
+          bufferWidth, bufferHeight, cropLeft, cropTop, cropWidth, cropHeight)
+    }
+  }
+
+  fun toList(): List<Any?> {
+    return listOf(
+        bufferWidth,
+        bufferHeight,
+        cropLeft,
+        cropTop,
+        cropWidth,
+        cropHeight,
+    )
+  }
+
+  override fun equals(other: Any?): Boolean {
+    if (other == null || other.javaClass != javaClass) {
+      return false
+    }
+    if (this === other) {
+      return true
+    }
+    val other = other as TextureCropChangedEvent
+    return MessagesPigeonUtils.deepEquals(this.bufferWidth, other.bufferWidth) &&
+        MessagesPigeonUtils.deepEquals(this.bufferHeight, other.bufferHeight) &&
+        MessagesPigeonUtils.deepEquals(this.cropLeft, other.cropLeft) &&
+        MessagesPigeonUtils.deepEquals(this.cropTop, other.cropTop) &&
+        MessagesPigeonUtils.deepEquals(this.cropWidth, other.cropWidth) &&
+        MessagesPigeonUtils.deepEquals(this.cropHeight, other.cropHeight)
+  }
+
+  override fun hashCode(): Int {
+    var result = javaClass.hashCode()
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.bufferWidth)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.bufferHeight)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.cropLeft)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.cropTop)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.cropWidth)
+    result = 31 * result + MessagesPigeonUtils.deepHash(this.cropHeight)
+    return result
+  }
+
+  override fun toString(): String {
+    return "TextureCropChangedEvent(bufferWidth=$bufferWidth, bufferHeight=$bufferHeight, cropLeft=$cropLeft, cropTop=$cropTop, cropWidth=$cropWidth, cropHeight=$cropHeight)"
+  }
+}
+
+/**
  * Information passed to the platform view creation.
  *
  * Generated class from Pigeon that represents data sent in messages.
@@ -1028,30 +1109,33 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         (readValue(buffer) as? List<Any?>)?.let { VideoTrackChangedEvent.fromList(it) }
       }
       136.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { PlatformVideoViewCreationParams.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { TextureCropChangedEvent.fromList(it) }
       }
       137.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { CreationOptions.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { PlatformVideoViewCreationParams.fromList(it) }
       }
       138.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { TexturePlayerIds.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { CreationOptions.fromList(it) }
       }
       139.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { PlaybackState.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { TexturePlayerIds.fromList(it) }
       }
       140.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { AudioTrackMessage.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { PlaybackState.fromList(it) }
       }
       141.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { ExoPlayerAudioTrackData.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { AudioTrackMessage.fromList(it) }
       }
       142.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { NativeAudioTrackData.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { ExoPlayerAudioTrackData.fromList(it) }
       }
       143.toByte() -> {
-        (readValue(buffer) as? List<Any?>)?.let { ExoPlayerVideoTrackData.fromList(it) }
+        (readValue(buffer) as? List<Any?>)?.let { NativeAudioTrackData.fromList(it) }
       }
       144.toByte() -> {
+        (readValue(buffer) as? List<Any?>)?.let { ExoPlayerVideoTrackData.fromList(it) }
+      }
+      145.toByte() -> {
         (readValue(buffer) as? List<Any?>)?.let { NativeVideoTrackData.fromList(it) }
       }
       else -> super.readValueOfType(type, buffer)
@@ -1088,40 +1172,44 @@ private open class MessagesPigeonCodec : StandardMessageCodec() {
         stream.write(135)
         writeValue(stream, value.toList())
       }
-      is PlatformVideoViewCreationParams -> {
+      is TextureCropChangedEvent -> {
         stream.write(136)
         writeValue(stream, value.toList())
       }
-      is CreationOptions -> {
+      is PlatformVideoViewCreationParams -> {
         stream.write(137)
         writeValue(stream, value.toList())
       }
-      is TexturePlayerIds -> {
+      is CreationOptions -> {
         stream.write(138)
         writeValue(stream, value.toList())
       }
-      is PlaybackState -> {
+      is TexturePlayerIds -> {
         stream.write(139)
         writeValue(stream, value.toList())
       }
-      is AudioTrackMessage -> {
+      is PlaybackState -> {
         stream.write(140)
         writeValue(stream, value.toList())
       }
-      is ExoPlayerAudioTrackData -> {
+      is AudioTrackMessage -> {
         stream.write(141)
         writeValue(stream, value.toList())
       }
-      is NativeAudioTrackData -> {
+      is ExoPlayerAudioTrackData -> {
         stream.write(142)
         writeValue(stream, value.toList())
       }
-      is ExoPlayerVideoTrackData -> {
+      is NativeAudioTrackData -> {
         stream.write(143)
         writeValue(stream, value.toList())
       }
-      is NativeVideoTrackData -> {
+      is ExoPlayerVideoTrackData -> {
         stream.write(144)
+        writeValue(stream, value.toList())
+      }
+      is NativeVideoTrackData -> {
+        stream.write(145)
         writeValue(stream, value.toList())
       }
       else -> super.writeValue(stream, value)

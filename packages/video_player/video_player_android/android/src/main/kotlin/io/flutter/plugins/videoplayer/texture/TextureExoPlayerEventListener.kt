@@ -12,11 +12,29 @@ import io.flutter.plugins.videoplayer.VideoPlayerCallbacks
 import kotlin.math.max
 import kotlin.math.roundToInt
 
+// TODO: Migrate to stable API, see https://github.com/flutter/flutter/issues/147039.
+@OptIn(UnstableApi::class)
 internal class TextureExoPlayerEventListener(
     exoPlayer: ExoPlayer,
     events: VideoPlayerCallbacks,
     private val surfaceProducerHandlesCropAndRotation: Boolean
 ) : ExoPlayerEventListener(exoPlayer, events) {
+  // Reports the decoder's crop rectangle when the surface producer does not apply it itself.
+  private val cropReporter: VideoFrameCropReporter? =
+      if (surfaceProducerHandlesCropAndRotation) null else VideoFrameCropReporter(events)
+
+  init {
+    cropReporter?.let { exoPlayer.setVideoFrameMetadataListener(it) }
+  }
+
+  override fun dispose() {
+    cropReporter?.let {
+      exoPlayer.clearVideoFrameMetadataListener(it)
+      it.release()
+    }
+    super.dispose()
+  }
+
   override fun sendInitialized() {
     val videoSize = exoPlayer.videoSize
     var rotationCorrection = RotationDegrees.ROTATE_0
@@ -34,11 +52,12 @@ internal class TextureExoPlayerEventListener(
       }
 
       // When the SurfaceTexture backend for Impeller is used, the preview should already
-      // be correctly rotated.
+      // be correctly rotated (and cropped).
       if (!surfaceProducerHandlesCropAndRotation) {
         // The video's Format also provides a rotation correction that may be used to
         // correct the rotation, so we try to use that to correct the video rotation
-        // when the ImageReader backend for Impeller is used.
+        // when the ImageReader backend for Impeller is used. The crop is reported separately by
+        // cropReporter, because it can change during playback.
         val rawVideoFormatRotation = getRotationCorrectionFromFormat(exoPlayer)
 
         rotationCorrection =

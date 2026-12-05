@@ -348,6 +348,90 @@ class VideoTrackChangedEvent extends PlatformVideoEvent {
   }
 }
 
+/// Sent when the part of the texture's buffer that holds the visible picture
+/// changes.
+///
+/// Only sent for texture-backed players whose surface producer does not apply
+/// the decoder's crop rectangle itself (the `ImageReader` backend). Video
+/// decoders commonly pad their output buffers to a hardware alignment (for
+/// example 854x480 decoded into an 864x480 buffer), and the texture then
+/// contains the whole padded buffer. The crop rectangle describes the visible
+/// region within it, in buffer pixels.
+class TextureCropChangedEvent extends PlatformVideoEvent {
+  TextureCropChangedEvent({
+    required this.bufferWidth,
+    required this.bufferHeight,
+    required this.cropLeft,
+    required this.cropTop,
+    required this.cropWidth,
+    required this.cropHeight,
+  });
+
+  /// The width of the decoder's output buffer, in pixels.
+  int bufferWidth;
+
+  /// The height of the decoder's output buffer, in pixels.
+  int bufferHeight;
+
+  /// The left edge of the visible region, in buffer pixels.
+  int cropLeft;
+
+  /// The top edge of the visible region, in buffer pixels.
+  int cropTop;
+
+  /// The width of the visible region, in pixels.
+  int cropWidth;
+
+  /// The height of the visible region, in pixels.
+  int cropHeight;
+
+  List<Object?> _toList() {
+    return <Object?>[bufferWidth, bufferHeight, cropLeft, cropTop, cropWidth, cropHeight];
+  }
+
+  Object encode() {
+    return _toList();
+  }
+
+  static TextureCropChangedEvent decode(Object result) {
+    result as List<Object?>;
+    return TextureCropChangedEvent(
+      bufferWidth: result[0]! as int,
+      bufferHeight: result[1]! as int,
+      cropLeft: result[2]! as int,
+      cropTop: result[3]! as int,
+      cropWidth: result[4]! as int,
+      cropHeight: result[5]! as int,
+    );
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  bool operator ==(Object other) {
+    if (other is! TextureCropChangedEvent || other.runtimeType != runtimeType) {
+      return false;
+    }
+    if (identical(this, other)) {
+      return true;
+    }
+    return _deepEquals(bufferWidth, other.bufferWidth) &&
+        _deepEquals(bufferHeight, other.bufferHeight) &&
+        _deepEquals(cropLeft, other.cropLeft) &&
+        _deepEquals(cropTop, other.cropTop) &&
+        _deepEquals(cropWidth, other.cropWidth) &&
+        _deepEquals(cropHeight, other.cropHeight);
+  }
+
+  @override
+  // ignore: avoid_equals_and_hash_code_on_mutable_classes
+  int get hashCode => _deepHash(<Object?>[runtimeType, ..._toList()]);
+
+  @override
+  String toString() {
+    return 'TextureCropChangedEvent(bufferWidth: $bufferWidth, bufferHeight: $bufferHeight, cropLeft: $cropLeft, cropTop: $cropTop, cropWidth: $cropWidth, cropHeight: $cropHeight)';
+  }
+}
+
 /// Information passed to the platform view creation.
 class PlatformVideoViewCreationParams {
   PlatformVideoViewCreationParams({required this.playerId});
@@ -926,32 +1010,35 @@ class _PigeonCodec extends StandardMessageCodec {
     } else if (value is VideoTrackChangedEvent) {
       buffer.putUint8(135);
       writeValue(buffer, value.encode());
-    } else if (value is PlatformVideoViewCreationParams) {
+    } else if (value is TextureCropChangedEvent) {
       buffer.putUint8(136);
       writeValue(buffer, value.encode());
-    } else if (value is CreationOptions) {
+    } else if (value is PlatformVideoViewCreationParams) {
       buffer.putUint8(137);
       writeValue(buffer, value.encode());
-    } else if (value is TexturePlayerIds) {
+    } else if (value is CreationOptions) {
       buffer.putUint8(138);
       writeValue(buffer, value.encode());
-    } else if (value is PlaybackState) {
+    } else if (value is TexturePlayerIds) {
       buffer.putUint8(139);
       writeValue(buffer, value.encode());
-    } else if (value is AudioTrackMessage) {
+    } else if (value is PlaybackState) {
       buffer.putUint8(140);
       writeValue(buffer, value.encode());
-    } else if (value is ExoPlayerAudioTrackData) {
+    } else if (value is AudioTrackMessage) {
       buffer.putUint8(141);
       writeValue(buffer, value.encode());
-    } else if (value is NativeAudioTrackData) {
+    } else if (value is ExoPlayerAudioTrackData) {
       buffer.putUint8(142);
       writeValue(buffer, value.encode());
-    } else if (value is ExoPlayerVideoTrackData) {
+    } else if (value is NativeAudioTrackData) {
       buffer.putUint8(143);
       writeValue(buffer, value.encode());
-    } else if (value is NativeVideoTrackData) {
+    } else if (value is ExoPlayerVideoTrackData) {
       buffer.putUint8(144);
+      writeValue(buffer, value.encode());
+    } else if (value is NativeVideoTrackData) {
+      buffer.putUint8(145);
       writeValue(buffer, value.encode());
     } else {
       super.writeValue(buffer, value);
@@ -978,22 +1065,24 @@ class _PigeonCodec extends StandardMessageCodec {
       case 135:
         return VideoTrackChangedEvent.decode(readValue(buffer)!);
       case 136:
-        return PlatformVideoViewCreationParams.decode(readValue(buffer)!);
+        return TextureCropChangedEvent.decode(readValue(buffer)!);
       case 137:
-        return CreationOptions.decode(readValue(buffer)!);
+        return PlatformVideoViewCreationParams.decode(readValue(buffer)!);
       case 138:
-        return TexturePlayerIds.decode(readValue(buffer)!);
+        return CreationOptions.decode(readValue(buffer)!);
       case 139:
-        return PlaybackState.decode(readValue(buffer)!);
+        return TexturePlayerIds.decode(readValue(buffer)!);
       case 140:
-        return AudioTrackMessage.decode(readValue(buffer)!);
+        return PlaybackState.decode(readValue(buffer)!);
       case 141:
-        return ExoPlayerAudioTrackData.decode(readValue(buffer)!);
+        return AudioTrackMessage.decode(readValue(buffer)!);
       case 142:
-        return NativeAudioTrackData.decode(readValue(buffer)!);
+        return ExoPlayerAudioTrackData.decode(readValue(buffer)!);
       case 143:
-        return ExoPlayerVideoTrackData.decode(readValue(buffer)!);
+        return NativeAudioTrackData.decode(readValue(buffer)!);
       case 144:
+        return ExoPlayerVideoTrackData.decode(readValue(buffer)!);
+      case 145:
         return NativeVideoTrackData.decode(readValue(buffer)!);
       default:
         return super.readValueOfType(type, buffer);

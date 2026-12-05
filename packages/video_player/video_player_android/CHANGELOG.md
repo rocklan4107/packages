@@ -1,3 +1,10 @@
+## 2.13.1
+
+* Fixes a [bug](https://github.com/flutter/flutter/issues/159955) where videos were rendered
+  horizontally or vertically squeezed, with a smeared or green strip along the right or bottom
+  edge, on devices whose video decoder pads its output buffers (for example, decoding 854x480
+  video into an 864x480 buffer) when the texture is backed by an `ImageReader` (Android 10+).
+
 ## 2.13.0
 
 * Converts native implementation code to Kotlin.

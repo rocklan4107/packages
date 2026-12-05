@@ -4,6 +4,9 @@
 
 package io.flutter.plugins.videoplayer;
 
+import static org.junit.Assert.assertTrue;
+import static org.mockito.ArgumentMatchers.any;
+import static org.mockito.Mockito.never;
 import static org.mockito.Mockito.verify;
 import static org.mockito.Mockito.when;
 
@@ -11,10 +14,13 @@ import androidx.media3.common.Format;
 import androidx.media3.common.Player;
 import androidx.media3.common.VideoSize;
 import androidx.media3.exoplayer.ExoPlayer;
+import androidx.media3.exoplayer.video.VideoFrameMetadataListener;
 import io.flutter.plugins.videoplayer.texture.TextureExoPlayerEventListener;
+import io.flutter.plugins.videoplayer.texture.VideoFrameCropReporter;
 import org.junit.Rule;
 import org.junit.Test;
 import org.junit.runner.RunWith;
+import org.mockito.ArgumentCaptor;
 import org.mockito.Mock;
 import org.mockito.junit.MockitoJUnit;
 import org.mockito.junit.MockitoRule;
@@ -180,5 +186,31 @@ public class TextureExoPlayerEventListenerTest {
 
     eventListener.onPlaybackStateChanged(Player.STATE_READY);
     verify(mockCallbacks).onInitialized(1, 400, 10L, 0);
+  }
+
+  @Test
+  public void reportsCrop_whenSurfaceProducerDoesNotHandleCropAndRotation() {
+    TextureExoPlayerEventListener eventListener =
+        new TextureExoPlayerEventListener(mockExoPlayer, mockCallbacks, false);
+
+    ArgumentCaptor<VideoFrameMetadataListener> listenerCaptor =
+        ArgumentCaptor.forClass(VideoFrameMetadataListener.class);
+    verify(mockExoPlayer).setVideoFrameMetadataListener(listenerCaptor.capture());
+    VideoFrameMetadataListener frameMetadataListener = listenerCaptor.getValue();
+    assertTrue(frameMetadataListener instanceof VideoFrameCropReporter);
+
+    eventListener.dispose();
+    verify(mockExoPlayer).clearVideoFrameMetadataListener(frameMetadataListener);
+  }
+
+  @Test
+  public void doesNotReportCrop_whenSurfaceProducerHandlesCropAndRotation() {
+    TextureExoPlayerEventListener eventListener =
+        new TextureExoPlayerEventListener(mockExoPlayer, mockCallbacks, true);
+    verify(mockExoPlayer, never()).setVideoFrameMetadataListener(any());
+
+    eventListener.dispose();
+    verify(mockExoPlayer, never()).clearVideoFrameMetadataListener(any());
+    verify(mockCallbacks).onDisposed();
   }
 }

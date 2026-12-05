@@ -11,6 +11,7 @@ import 'package:mockito/annotations.dart';
 import 'package:mockito/mockito.dart';
 import 'package:video_player_android/src/messages.g.dart';
 import 'package:video_player_android/src/platform_view_player.dart';
+import 'package:video_player_android/src/texture_player.dart';
 import 'package:video_player_android/video_player_android.dart';
 import 'package:video_player_platform_interface/video_player_platform_interface.dart';
 
@@ -130,7 +131,10 @@ void main() {
       final creationOptions = verification.captured[0] as CreationOptions;
       expect(creationOptions.uri, 'asset:///$assetKey');
       expect(playerId, newPlayerId);
-      expect(player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)), isA<Texture>());
+      expect(
+        player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)),
+        isA<TexturePlayer>(),
+      );
     });
 
     test('create with network', () async {
@@ -154,7 +158,10 @@ void main() {
       expect(creationOptions.formatHint, PlatformVideoFormat.dash);
       expect(creationOptions.httpHeaders, <String, String>{});
       expect(playerId, newPlayerId);
-      expect(player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)), isA<Texture>());
+      expect(
+        player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)),
+        isA<TexturePlayer>(),
+      );
     });
 
     test('create with network passes headers', () async {
@@ -239,7 +246,10 @@ void main() {
       final VerificationResult verification = verify(api.createForTextureView(captureAny));
       final creationOptions = verification.captured[0] as CreationOptions;
       expect(creationOptions.uri, fileUri);
-      expect(player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)), isA<Texture>());
+      expect(
+        player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)),
+        isA<TexturePlayer>(),
+      );
     });
 
     test('create with file passes headers', () async {
@@ -287,7 +297,10 @@ void main() {
       final creationOptions = verification.captured[0] as CreationOptions;
       expect(creationOptions.uri, 'asset:///$assetKey');
       expect(playerId, newPlayerId);
-      expect(player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)), isA<Texture>());
+      expect(
+        player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)),
+        isA<TexturePlayer>(),
+      );
     });
 
     test('createWithOptions with network', () async {
@@ -318,7 +331,10 @@ void main() {
       expect(creationOptions.formatHint, PlatformVideoFormat.dash);
       expect(creationOptions.httpHeaders, <String, String>{});
       expect(playerId, newPlayerId);
-      expect(player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)), isA<Texture>());
+      expect(
+        player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)),
+        isA<TexturePlayer>(),
+      );
     });
 
     test('createWithOptions with network passes headers', () async {
@@ -371,7 +387,10 @@ void main() {
       final creationOptions = verification.captured[0] as CreationOptions;
       expect(creationOptions.uri, fileUri);
       expect(playerId, newPlayerId);
-      expect(player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)), isA<Texture>());
+      expect(
+        player.buildViewWithOptions(VideoViewOptions(playerId: playerId!)),
+        isA<TexturePlayer>(),
+      );
     });
 
     test('createWithOptions with file passes headers', () async {
@@ -1174,6 +1193,198 @@ void main() {
         await Future<void>.delayed(Duration.zero);
 
         expect(explicitCompleted, isTrue);
+      });
+    });
+
+    group('texture crop', () {
+      // An 854x480 picture decoded into an 864x480 buffer, as seen on devices
+      // whose decoders pad the width to a multiple of 32.
+      TextureCropChangedEvent paddedWidthCrop() => TextureCropChangedEvent(
+        bufferWidth: 864,
+        bufferHeight: 480,
+        cropLeft: 0,
+        cropTop: 0,
+        cropWidth: 854,
+        cropHeight: 480,
+      );
+
+      Widget boxed(Widget child) {
+        return Directionality(
+          textDirection: TextDirection.ltr,
+          child: Align(
+            alignment: Alignment.topLeft,
+            child: SizedBox(width: 427, height: 240, child: child),
+          ),
+        );
+      }
+
+      test('is not forwarded as a video event', () async {
+        const playerId = 1;
+        final (
+          AndroidVideoPlayer player,
+          _,
+          _,
+          StreamController<PlatformVideoEvent> streamController,
+        ) = setUpMockPlayerWithStream(
+          playerId: playerId,
+          textureId: 100,
+        );
+        final Stream<VideoEvent> eventStream = player.videoEventsFor(playerId);
+
+        streamController.add(paddedWidthCrop());
+        streamController.add(PlaybackStateChangeEvent(state: PlatformPlaybackState.ended));
+
+        expect(
+          eventStream,
+          emitsInOrder(<dynamic>[VideoEvent(eventType: VideoEventType.completed)]),
+        );
+      });
+
+      testWidgets('texture fills the view before a crop is reported', (WidgetTester tester) async {
+        const playerId = 1;
+        final (AndroidVideoPlayer player, _, _, _) = setUpMockPlayerWithStream(
+          playerId: playerId,
+          textureId: 100,
+        );
+
+        await tester.pumpWidget(
+          boxed(player.buildViewWithOptions(const VideoViewOptions(playerId: playerId))),
+        );
+
+        expect(tester.getTopLeft(find.byType(Texture)), Offset.zero);
+        expect(tester.getSize(find.byType(Texture)), const Size(427, 240));
+        expect(tester.widget<ClipRect>(find.byType(ClipRect)).clipBehavior, Clip.none);
+      });
+
+      testWidgets('scales and clips the texture to the visible region', (
+        WidgetTester tester,
+      ) async {
+        const playerId = 1;
+        final (
+          AndroidVideoPlayer player,
+          _,
+          _,
+          StreamController<PlatformVideoEvent> streamController,
+        ) = setUpMockPlayerWithStream(
+          playerId: playerId,
+          textureId: 100,
+        );
+
+        await tester.pumpWidget(
+          boxed(player.buildViewWithOptions(const VideoViewOptions(playerId: playerId))),
+        );
+        streamController.add(paddedWidthCrop());
+        // Lets the event arrive, then rebuilds.
+        await tester.pumpAndSettle();
+
+        // The visible 854 columns fill the 427-wide view, so the whole
+        // 864-column buffer is 432 wide and the padding is clipped.
+        expect(tester.getTopLeft(find.byType(Texture)), Offset.zero);
+        expect(tester.getSize(find.byType(Texture)), const Size(432, 240));
+        expect(tester.getSize(find.byType(ClipRect)), const Size(427, 240));
+        expect(tester.widget<ClipRect>(find.byType(ClipRect)).clipBehavior, Clip.hardEdge);
+      });
+
+      testWidgets('offsets the texture for a crop that does not start at the origin', (
+        WidgetTester tester,
+      ) async {
+        const playerId = 1;
+        final (
+          AndroidVideoPlayer player,
+          _,
+          _,
+          StreamController<PlatformVideoEvent> streamController,
+        ) = setUpMockPlayerWithStream(
+          playerId: playerId,
+          textureId: 100,
+        );
+
+        await tester.pumpWidget(
+          boxed(player.buildViewWithOptions(const VideoViewOptions(playerId: playerId))),
+        );
+        streamController.add(
+          TextureCropChangedEvent(
+            bufferWidth: 880,
+            bufferHeight: 500,
+            cropLeft: 10,
+            cropTop: 8,
+            cropWidth: 854,
+            cropHeight: 480,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.getTopLeft(find.byType(Texture)), const Offset(-5, -4));
+        expect(tester.getSize(find.byType(Texture)), const Size(440, 250));
+      });
+
+      testWidgets('follows crop changes', (WidgetTester tester) async {
+        const playerId = 1;
+        final (
+          AndroidVideoPlayer player,
+          _,
+          _,
+          StreamController<PlatformVideoEvent> streamController,
+        ) = setUpMockPlayerWithStream(
+          playerId: playerId,
+          textureId: 100,
+        );
+
+        await tester.pumpWidget(
+          boxed(player.buildViewWithOptions(const VideoViewOptions(playerId: playerId))),
+        );
+        streamController.add(paddedWidthCrop());
+        await tester.pumpAndSettle();
+        expect(tester.getSize(find.byType(Texture)), const Size(432, 240));
+
+        // Adaptive streaming switched to a rendition whose buffer is not
+        // padded.
+        streamController.add(
+          TextureCropChangedEvent(
+            bufferWidth: 1280,
+            bufferHeight: 720,
+            cropLeft: 0,
+            cropTop: 0,
+            cropWidth: 1280,
+            cropHeight: 720,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.getTopLeft(find.byType(Texture)), Offset.zero);
+        expect(tester.getSize(find.byType(Texture)), const Size(427, 240));
+        expect(tester.widget<ClipRect>(find.byType(ClipRect)).clipBehavior, Clip.none);
+      });
+
+      testWidgets('ignores a crop that does not fit in the buffer', (WidgetTester tester) async {
+        const playerId = 1;
+        final (
+          AndroidVideoPlayer player,
+          _,
+          _,
+          StreamController<PlatformVideoEvent> streamController,
+        ) = setUpMockPlayerWithStream(
+          playerId: playerId,
+          textureId: 100,
+        );
+
+        await tester.pumpWidget(
+          boxed(player.buildViewWithOptions(const VideoViewOptions(playerId: playerId))),
+        );
+        streamController.add(
+          TextureCropChangedEvent(
+            bufferWidth: 854,
+            bufferHeight: 480,
+            cropLeft: 0,
+            cropTop: 0,
+            cropWidth: 864,
+            cropHeight: 480,
+          ),
+        );
+        await tester.pumpAndSettle();
+
+        expect(tester.getTopLeft(find.byType(Texture)), Offset.zero);
+        expect(tester.getSize(find.byType(Texture)), const Size(427, 240));
       });
     });
   });

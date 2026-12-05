@@ -48,7 +48,7 @@ internal abstract class ExoPlayerEventListener(
   protected abstract fun sendInitialized()
 
   /** Cancels pending initialization callbacks when the player is disposed. */
-  fun dispose() {
+  open fun dispose() {
     isWaitingForValidDuration = false
     mainHandler.removeCallbacks(initializationFallback)
     events.onDisposed()

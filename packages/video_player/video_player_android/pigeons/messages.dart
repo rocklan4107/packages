@@ -69,6 +69,35 @@ class VideoTrackChangedEvent extends PlatformVideoEvent {
   late final String? selectedTrackId;
 }
 
+/// Sent when the part of the texture's buffer that holds the visible picture
+/// changes.
+///
+/// Only sent for texture-backed players whose surface producer does not apply
+/// the decoder's crop rectangle itself (the `ImageReader` backend). Video
+/// decoders commonly pad their output buffers to a hardware alignment (for
+/// example 854x480 decoded into an 864x480 buffer), and the texture then
+/// contains the whole padded buffer. The crop rectangle describes the visible
+/// region within it, in buffer pixels.
+class TextureCropChangedEvent extends PlatformVideoEvent {
+  /// The width of the decoder's output buffer, in pixels.
+  late final int bufferWidth;
+
+  /// The height of the decoder's output buffer, in pixels.
+  late final int bufferHeight;
+
+  /// The left edge of the visible region, in buffer pixels.
+  late final int cropLeft;
+
+  /// The top edge of the visible region, in buffer pixels.
+  late final int cropTop;
+
+  /// The width of the visible region, in pixels.
+  late final int cropWidth;
+
+  /// The height of the visible region, in pixels.
+  late final int cropHeight;
+}
+
 /// Information passed to the platform view creation.
 class PlatformVideoViewCreationParams {
   const PlatformVideoViewCreationParams({required this.playerId});

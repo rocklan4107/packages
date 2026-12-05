@@ -25,6 +25,21 @@ internal interface VideoPlayerCallbacks {
 
   fun onVideoTrackChanged(selectedTrackId: String?)
 
+  /**
+   * Called when the visible region of the decoder's output buffer changes.
+   *
+   * Only reported by texture players whose surface producer does not apply the crop itself; see
+   * [io.flutter.plugins.videoplayer.texture.VideoFrameCropReporter].
+   */
+  fun onTextureCropChanged(
+      bufferWidth: Int,
+      bufferHeight: Int,
+      cropLeft: Int,
+      cropTop: Int,
+      cropWidth: Int,
+      cropHeight: Int
+  )
+
   /* Called when the player is disposed and the channel is no longer needed. */
   fun onDisposed()
 }

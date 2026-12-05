@@ -43,6 +43,24 @@ private constructor(
     eventSink.success(VideoTrackChangedEvent(selectedTrackId))
   }
 
+  override fun onTextureCropChanged(
+      bufferWidth: Int,
+      bufferHeight: Int,
+      cropLeft: Int,
+      cropTop: Int,
+      cropWidth: Int,
+      cropHeight: Int
+  ) {
+    eventSink.success(
+        TextureCropChangedEvent(
+            bufferWidth.toLong(),
+            bufferHeight.toLong(),
+            cropLeft.toLong(),
+            cropTop.toLong(),
+            cropWidth.toLong(),
+            cropHeight.toLong()))
+  }
+
   override fun onDisposed() {
     eventChannel?.setStreamHandler(null)
   }

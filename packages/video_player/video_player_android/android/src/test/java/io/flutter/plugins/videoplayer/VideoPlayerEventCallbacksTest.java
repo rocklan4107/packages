@@ -62,6 +62,17 @@ public final class VideoPlayerEventCallbacksTest {
   }
 
   @Test
+  public void onTextureCropChangedSendsExpectedArguments() {
+    eventCallbacks.onTextureCropChanged(864, 480, 2, 4, 854, 470);
+
+    verify(mockEventSink).success(eventCaptor.capture());
+
+    PlatformVideoEvent actual = eventCaptor.getValue();
+    TextureCropChangedEvent expected = new TextureCropChangedEvent(864, 480, 2, 4, 854, 470);
+    assertEquals(expected, actual);
+  }
+
+  @Test
   public void onPlaybackStateChanged() {
     PlatformPlaybackState state = PlatformPlaybackState.READY;
     eventCallbacks.onPlaybackStateChanged(state);
